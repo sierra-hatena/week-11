@@ -15,7 +15,7 @@
       <div class="hero-text">
         <span class="hero-step-tag">Status Tersinkronisasi Realtime</span>
         <h1>Riwayat Transaksi</h1>
-        <p>Pantau seluruh pesanan perangkat audio retro dan status pembayaran QRIS Anda secara langsung.</p>
+        <p>Pantau seluruh pesanan perangkat audio retro, kode loteri giveaway, dan status pembayaran QRIS Anda secara langsung.</p>
       </div>
     </div>
   </section>
@@ -36,44 +36,7 @@
   <script>
     (function () {
       const store = window.NKStore;
-
-      function applyPlanetVinylBrand() {
-        const topbar = document.getElementById("site-topbar");
-        if (!topbar) return;
-
-        const brand = topbar.querySelector(".brand");
-        if (brand) {
-          brand.querySelectorAll("svg, img, .brand-mark, .brand-icon").forEach(function (el) {
-            el.remove();
-          });
-          const logoImg = document.createElement("img");
-          logoImg.src = "logo/Planet Vinyl.png";
-          logoImg.alt = "Logo Planet Vinyl";
-          logoImg.className = "brand-logo";
-          logoImg.width = 52;
-          logoImg.height = 52;
-          brand.insertBefore(logoImg, brand.firstChild);
-        }
-
-        const brandTitle = topbar.querySelector(".brand-title");
-        if (brandTitle) brandTitle.textContent = "PLANET VINYL";
-
-        const brandSub = topbar.querySelector(".brand-subtitle");
-        if (brandSub) {
-          brandSub.textContent = brandSub.textContent.replace(/nada klasik/gi, "Planet Vinyl");
-        }
-
-        const drawerTitle = topbar.querySelector(".drawer-title");
-        if (drawerTitle) drawerTitle.textContent = "PLANET VINYL";
-
-        const drawerFoot = topbar.querySelector(".drawer-foot");
-        if (drawerFoot) {
-          drawerFoot.innerHTML = drawerFoot.innerHTML.replace(/nada klasik/gi, "Planet Vinyl");
-        }
-      }
-
       store.renderTopbar("history");
-      applyPlanetVinylBrand();
 
       const root = document.getElementById("history-root");
       let activeFilter = "ALL";
@@ -81,7 +44,7 @@
 
       function getSignature(orders) {
         return activeFilter + "|" + orders.map(function (o) {
-          return o.id + ":" + o.status + ":" + (o.paidAt || "");
+          return o.id + ":" + o.status + ":" + (o.paidAt || "") + ":" + (o.lotteryCode || "");
         }).join(",");
       }
 
@@ -148,6 +111,7 @@
                 '  <td>' +
                 '    ' + store.renderStatusBadge(o.status) +
                 (o.paidAt ? '<div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.25rem;">' + store.escapeHtml(store.formatWaktu(o.paidAt)) + '</div>' : '') +
+                (o.lotteryCode ? '<div style="margin-top:0.35rem;"><a href="giveaway.html?code=' + encodeURIComponent(o.lotteryCode) + '" class="status-badge" style="background:var(--accent-gold); font-size:0.68rem;">&#127915; ' + store.escapeHtml(o.lotteryCode) + '</a></div>' : '') +
                 '  </td>' +
                 '  <td style="white-space:nowrap;">' + actionHtml + '</td>' +
                 '</tr>'
@@ -188,7 +152,6 @@
 
       store.onRealtimeUpdate(function () {
         renderHistory(false);
-        applyPlanetVinylBrand();
       });
 
       setInterval(function () {

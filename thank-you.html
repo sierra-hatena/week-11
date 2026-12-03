@@ -36,44 +36,7 @@
   <script>
     (function () {
       const store = window.NKStore;
-
-      function applyPlanetVinylBrand() {
-        const topbar = document.getElementById("site-topbar");
-        if (!topbar) return;
-
-        const brand = topbar.querySelector(".brand");
-        if (brand) {
-          brand.querySelectorAll("svg, img, .brand-mark, .brand-icon").forEach(function (el) {
-            el.remove();
-          });
-          const logoImg = document.createElement("img");
-          logoImg.src = "logo/Planet Vinyl.png";
-          logoImg.alt = "Logo Planet Vinyl";
-          logoImg.className = "brand-logo";
-          logoImg.width = 52;
-          logoImg.height = 52;
-          brand.insertBefore(logoImg, brand.firstChild);
-        }
-
-        const brandTitle = topbar.querySelector(".brand-title");
-        if (brandTitle) brandTitle.textContent = "PLANET VINYL";
-
-        const brandSub = topbar.querySelector(".brand-subtitle");
-        if (brandSub) {
-          brandSub.textContent = brandSub.textContent.replace(/nada klasik/gi, "Planet Vinyl");
-        }
-
-        const drawerTitle = topbar.querySelector(".drawer-title");
-        if (drawerTitle) drawerTitle.textContent = "PLANET VINYL";
-
-        const drawerFoot = topbar.querySelector(".drawer-foot");
-        if (drawerFoot) {
-          drawerFoot.innerHTML = drawerFoot.innerHTML.replace(/nada klasik/gi, "Planet Vinyl");
-        }
-      }
-
       store.renderTopbar("history");
-      applyPlanetVinylBrand();
 
       const root = document.getElementById("thankyou-root");
       const params = new URLSearchParams(window.location.search);
@@ -84,7 +47,7 @@
         if (all.length > 0) orderId = all[0].id;
       }
 
-      let lastStatus = null;
+      let lastSignature = null;
 
       function renderThankYou(force) {
         const order = orderId ? store.getOrderById(orderId) : null;
@@ -99,8 +62,9 @@
           return;
         }
 
-        if (!force && lastStatus === order.status) return;
-        lastStatus = order.status;
+        const sig = order.status + "|" + (order.lotteryCode || "");
+        if (!force && lastSignature === sig) return;
+        lastSignature = sig;
 
         const bannerHtml =
           order.status === "PAID"
@@ -119,6 +83,20 @@
               '  <a href="payment.html?order=' + encodeURIComponent(order.id) + '" style="text-decoration:underline; color:var(--accent-orange); font-weight:700;">Kembali ke QRIS</a>' +
               '</div>';
 
+        const lotteryHtml =
+          order.status === "PAID" && order.lotteryCode
+            ? '<div class="realtime-banner" style="background-color:#FDF1D0; margin-top:0; margin-bottom:1.25rem; border:2.5px dashed var(--accent-orange);">' +
+              '  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">' +
+              '    <div>' +
+              '      <strong>&#127915; Kode Loteri Giveaway Sony Walkman TPS-L2:</strong><br>' +
+              '      <code style="font-size:1.15rem; font-weight:800; color:var(--accent-orange); letter-spacing:1px;">' + store.escapeHtml(order.lotteryCode) + '</code>' +
+              '      <div style="font-size:0.8rem; color:var(--text-muted); margin-top:0.2rem;">Selamat! Pembelian Anda &ge; Rp 30.000.000 memenuhi syarat undian.</div>' +
+              '    </div>' +
+              '    <a href="giveaway.html?code=' + encodeURIComponent(order.lotteryCode) + '" class="btn btn-gold btn-sm no-print">Ikut Simulasi Giveaway &rarr;</a>' +
+              '  </div>' +
+              '</div>'
+            : "";
+
         const rowsHtml = order.items.map(function (it) {
           return (
             '<tr>' +
@@ -136,6 +114,7 @@
           '    <span>' + store.renderStatusBadge(order.status) + '</span>' +
           '  </div>' +
           '  ' + bannerHtml +
+          '  ' + lotteryHtml +
           '  <div class="form-row" style="margin-bottom:1.25rem; font-size:0.88rem;">' +
           '    <div>' +
           '      <div style="font-family:\'Courier New\',monospace; color:var(--text-muted); font-size:0.76rem; text-transform:uppercase; font-weight:700;">Data Penerima</div>' +
@@ -149,6 +128,7 @@
           '      <div>Tanggal Order: ' + store.escapeHtml(store.formatWaktu(order.createdAt)) + '</div>' +
           '      <div>Metode Bayar: <strong>' + store.escapeHtml(order.paymentMethod) + '</strong> (' + store.escapeHtml(order.qrisRef) + ')</div>' +
           '      <div>Pengiriman: ' + store.escapeHtml(order.shippingMethod) + '</div>' +
+          (order.lotteryCode ? '<div>Kode Giveaway: <strong>' + store.escapeHtml(order.lotteryCode) + '</strong></div>' : '') +
           '    </div>' +
           '  </div>' +
           '  <div class="table-wrap">' +
@@ -186,7 +166,6 @@
 
       store.onRealtimeUpdate(function () {
         renderThankYou(false);
-        applyPlanetVinylBrand();
       });
 
       setInterval(function () {

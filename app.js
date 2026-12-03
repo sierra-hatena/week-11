@@ -5,6 +5,19 @@
   const ORDERS_KEY = "nk_orders_v1";
   const CHANNEL_NAME = "nada_klasik_realtime_v1";
   const DEFAULT_COURIER_FEE = 150000;
+  const MIN_GIVEAWAY_TOTAL = 30000000;
+
+  // Pool kode loteri (tersembunyi di dalam closure, tidak diekspos ke pelanggan)
+  const GIVEAWAY_CODE_POOL = [
+    "PV-70-WALKMAN",
+    "PV-74-ANALOG",
+    "PV-77-VINYL",
+    "PV-81-CASSETTE",
+    "PV-83-STEREO",
+    "PV-85-GROOVE",
+    "PV-88-TAPE",
+    "PV-90-HIFI"
+  ];
 
   // Data Katalog Produk Audio Retro (23 Item Planet Vinyl)
   const retroAudioCatalog = [
@@ -355,7 +368,6 @@
     }
   ];
 
-  // BroadcastChannel untuk sinkronisasi realtime antar-tab
   let channel = null;
   if (typeof BroadcastChannel !== "undefined") {
     try {
@@ -413,7 +425,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Cart API
   function getCart() {
     try {
       const raw = localStorage.getItem(CART_KEY);
@@ -471,13 +482,38 @@
     return { ok: true, cart: cart, product: product };
   }
 
+  function addGiveawayWalkmanToCart() {
+    const prizeSku = "GW-RA-12";
+    const cart = getCart();
+    const existing = cart.find(function (c) {
+      return c.sku === prizeSku;
+    });
+    if (existing) {
+      return { ok: false, reason: "ALREADY_IN_CART" };
+    }
+    cart.push({
+      sku: prizeSku,
+      name: "Sony Walkman TPS-L2 (Hadiah Giveaway)",
+      category: "Hadiah Giveaway",
+      era: "1981",
+      condition: "Restored",
+      image: "audio retro/Vintage_portable_cassette_player…_dd486fd7.jpg",
+      stock: "Hadiah: 1 Unit",
+      stockMax: 1,
+      priceNum: 0,
+      qty: 1
+    });
+    saveCart(cart);
+    return { ok: true, cart: cart };
+  }
+
   function updateCartQty(sku, newQty) {
     const qty = parseInt(newQty, 10);
     if (isNaN(qty) || qty < 1) {
       return removeFromCart(sku);
     }
     const product = getProductBySku(sku);
-    const maxAllowed = product ? (product.stockMax || 1) : 99;
+    const maxAllowed = sku === "GW-RA-12" ? 1 : (product ? (product.stockMax || 1) : 99);
     const cart = getCart();
     const item = cart.find(function (c) {
       return c.sku === sku;
@@ -517,12 +553,22 @@
     return { subtotal: subtotal, ongkir: ongkir, grandTotal: grandTotal };
   }
 
-  // Orders API
   function getOrders() {
     try {
       const raw = localStorage.getItem(ORDERS_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      let changed = false;
+      parsed.forEach(function (o) {
+        if (o && o.status === "PAID" && o.grandTotal >= MIN_GIVEAWAY_TOTAL && !o.lotteryCode) {
+          o.lotteryCode = drawGiveawayCode();
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveOrders(parsed);
+      }
+      return parsed;
     } catch (_) {
       return [];
     }
@@ -547,6 +593,22 @@
     return "INV-PV-" + y + m + d + "-" + rand;
   }
 
+  function drawGiveawayCode() {
+    return GIVEAWAY_CODE_POOL[Math.floor(Math.random() * GIVEAWAY_CODE_POOL.length)];
+  }
+
+  function findEligibleOrderByLotteryCode(code) {
+    const normalized = String(code || "").trim().toUpperCase();
+    if (!normalized) return null;
+    return getOrders().find(function (o) {
+      return (
+        o.status === "PAID" &&
+        o.grandTotal >= MIN_GIVEAWAY_TOTAL &&
+        String(o.lotteryCode || "").toUpperCase() === normalized
+      );
+    }) || null;
+  }
+
   function createOrder(customer, shippingMethod) {
     const cart = getCart();
     if (cart.length === 0) return null;
@@ -561,10 +623,11 @@
       createdAt: nowIso,
       paidAt: null,
       rejectedAt: null,
-      status: "PENDING", // PENDING | PAID | REJECTED
+      status: "PENDING",
       paymentMethod: "QRIS",
       qrisRef: "QRIS" + Date.now().toString().slice(-8),
       approvalRef: null,
+      lotteryCode: null,
       shippingMethod:
         shippingMethod === "pickup"
           ? "Ambil di Toko Kemang (Jakarta Selatan)"
@@ -613,6 +676,9 @@
     if (newStatus === "PAID") {
       order.paidAt = new Date().toISOString();
       order.approvalRef = "APR-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      if (order.grandTotal >= MIN_GIVEAWAY_TOTAL && !order.lotteryCode) {
+        order.lotteryCode = drawGiveawayCode();
+      }
     } else if (newStatus === "REJECTED") {
       order.rejectedAt = new Date().toISOString();
     }
@@ -621,7 +687,6 @@
     return order;
   }
 
-  // Status Badge & Deterministic QRIS SVG Generator
   function renderStatusBadge(status) {
     if (status === "PAID") {
       return '<span class="status-badge status-paid">&#10003; Paid / Lunas</span>';
@@ -735,7 +800,6 @@
     );
   }
 
-  // Shared Header / Topbar + Side Drawer (Estetika 1970-an - Planet Vinyl)
   function renderTopbar(activePage) {
     const holder = document.getElementById("site-topbar");
     if (!holder) return;
@@ -748,7 +812,7 @@
       '<header class="site-header">' +
       '  <div class="header-container">' +
       '    <a href="index.html" class="brand">' +
-      '      <img src="logo/Planet Vinyl.png" alt="Logo Planet Vinyl" class="brand-logo" width="52" height="52">' +
+      '      <img src="logo/Planet Vinyl.png" alt="Logo Planet Vinyl" class="brand-logo" width="76" height="76">' +
       '      <div>' +
       '        <div class="brand-title">PLANET VINYL</div>' +
       '        <div class="brand-subtitle">TOKO PERANGKAT AUDIO RETRO &amp; ANALOG</div>' +
@@ -787,8 +851,16 @@
       '      <span class="drawer-num">03</span>' +
       '      <span>Riwayat</span>' +
       '    </a>' +
-      '    <a href="qris-approve.html" target="_blank" rel="noopener" class="drawer-link sim-link" title="Buka halaman simulator approval QRIS di tab baru">' +
+      '    <a href="giveaway.html" class="drawer-link ' + (activePage === "giveaway" ? "active" : "") + '">' +
       '      <span class="drawer-num">04</span>' +
+      '      <span>Giveaway Walkman</span>' +
+      '    </a>' +
+      '    <a href="about.html" class="drawer-link ' + (activePage === "about" ? "active" : "") + '">' +
+      '      <span class="drawer-num">05</span>' +
+      '      <span>Tentang Kami</span>' +
+      '    </a>' +
+      '    <a href="qris-approve.html" target="_blank" rel="noopener" class="drawer-link sim-link" title="Buka halaman simulator approval QRIS di tab baru">' +
+      '      <span class="drawer-num">06</span>' +
       '      <span>Simulator QRIS &#8599;</span>' +
       '    </a>' +
       '  </nav>' +
@@ -831,7 +903,6 @@
     if (drawerBadge) drawerBadge.textContent = val;
   }
 
-  // Toast helper
   let toastTimer = null;
   function showToast(message) {
     let el = document.getElementById("nk-toast");
@@ -855,12 +926,14 @@
 
   window.NKStore = {
     DEFAULT_COURIER_FEE: DEFAULT_COURIER_FEE,
+    MIN_GIVEAWAY_TOTAL: MIN_GIVEAWAY_TOTAL,
     retroAudioCatalog: retroAudioCatalog,
     formatRupiah: formatRupiah,
     formatWaktu: formatWaktu,
     escapeHtml: escapeHtml,
     getCart: getCart,
     addToCart: addToCart,
+    addGiveawayWalkmanToCart: addGiveawayWalkmanToCart,
     updateCartQty: updateCartQty,
     removeFromCart: removeFromCart,
     clearCart: clearCart,
@@ -870,6 +943,8 @@
     getOrderById: getOrderById,
     createOrder: createOrder,
     updateOrderStatus: updateOrderStatus,
+    drawGiveawayCode: drawGiveawayCode,
+    findEligibleOrderByLotteryCode: findEligibleOrderByLotteryCode,
     renderStatusBadge: renderStatusBadge,
     generateDummyQrisSvg: generateDummyQrisSvg,
     renderTopbar: renderTopbar,

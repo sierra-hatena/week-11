@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulasi Giveaway Sony Walkman — PLANET VINYL</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="site-topbar"></div>
+
+  <section class="hero compact">
+    <div class="hero-box">
+      <div class="hero-text">
+        <span class="hero-step-tag">Giveaway Spesial &bull; Minimal Belanja Rp 30 Juta</span>
+        <h1>Simulasi Undian Sony Walkman TPS-L2</h1>
+        <p>Masukkan kode loteri yang tertera pada pop-up pelunasan atau struk transaksi lunas (PAID) Anda untuk mengadu keberuntungan di Planet Vinyl.</p>
+      </div>
+    </div>
+  </section>
+
+  <main class="page-container narrow">
+    <section class="panel">
+      <div class="panel-title">
+        <span>Cek &amp; Putar Undian Loteri</span>
+        <span class="status-badge status-paid">Hadiah: Rp 0 (Gratis)</span>
+      </div>
+
+      <form id="giveaway-form" style="margin-bottom: 1.25rem;">
+        <div class="form-group">
+          <label for="lottery-code-input">Masukkan Kode Loteri Anda *</label>
+          <input type="text" id="lottery-code-input" class="form-control" placeholder="Masukkan kode loteri dari invoice Anda" required style="font-family: 'Courier New', monospace; font-weight: 800; text-transform: uppercase;">
+        </div>
+        <button type="submit" class="btn btn-gold btn-block">Putar Simulasi Undian Giveaway &rarr;</button>
+      </form>
+
+      <div id="eligible-orders-box"></div>
+    </section>
+  </main>
+
+  <!-- Pop-up Hasil Undian Giveaway -->
+  <div class="product-modal-backdrop" id="giveaway-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gw-modal-title">
+    <div class="product-modal-dialog" style="max-width: 540px;">
+      <button type="button" class="product-modal-close" id="gw-modal-close" aria-label="Tutup">&times;</button>
+      <div style="padding: 1.75rem; text-align: center;" id="gw-modal-content"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-brand">PLANET VINYL AUDIO STORE</div>
+      <div>Jl. Kemang Raya No. 45, Jakarta Selatan &bull; Buka Selasa - Minggu (10.00 - 20.00 WIB)</div>
+      <div>&copy; 2025 Planet Vinyl. Simulasi Pemesanan &amp; Pembayaran QRIS Perangkat Audio Retro.</div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      const store = window.NKStore;
+      store.renderTopbar("giveaway");
+
+      const params = new URLSearchParams(window.location.search);
+      const codeInput = document.getElementById("lottery-code-input");
+      const form = document.getElementById("giveaway-form");
+      const eligibleBox = document.getElementById("eligible-orders-box");
+      const modal = document.getElementById("giveaway-modal");
+      const modalClose = document.getElementById("gw-modal-close");
+      const modalContent = document.getElementById("gw-modal-content");
+
+      if (params.get("code")) {
+        codeInput.value = params.get("code").trim().toUpperCase();
+      }
+
+      function renderEligibleOrders() {
+        const eligible = store.getOrders().filter(function (o) {
+          return o.status === "PAID" && o.grandTotal >= store.MIN_GIVEAWAY_TOTAL && o.lotteryCode;
+        });
+
+        if (eligible.length === 0) {
+          eligibleBox.innerHTML =
+            '<div class="realtime-banner">' +
+            '  <strong>Belum ada kode loteri aktif.</strong><br>' +
+            '  Selesaikan transaksi minimal <strong>' + store.formatRupiah(store.MIN_GIVEAWAY_TOTAL) + '</strong> hingga status <strong>PAID</strong> untuk mendapatkan kode loteri di pop-up pelunasan, struk, dan riwayat.' +
+            '</div>';
+          return;
+        }
+
+        eligibleBox.innerHTML =
+          '<div class="realtime-banner paid">' +
+          '  <strong>Kode Loteri Anda yang Tersedia (klik untuk isi otomatis):</strong>' +
+          '  <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.6rem;">' +
+          eligible.map(function (o) {
+            return '<button type="button" class="btn btn-sm btn-outline btn-pick-code" data-code="' + store.escapeHtml(o.lotteryCode) + '">' + store.escapeHtml(o.lotteryCode) + ' (' + store.escapeHtml(o.id) + ')</button>';
+          }).join("") +
+          '  </div>' +
+          '</div>';
+      }
+
+      eligibleBox.addEventListener("click", function (e) {
+        const btn = e.target.closest(".btn-pick-code");
+        if (!btn) return;
+        codeInput.value = btn.getAttribute("data-code");
+      });
+
+      function openModal(html) {
+        modalContent.innerHTML = html;
+        modal.hidden = false;
+        document.body.classList.add("drawer-open");
+      }
+
+      function closeModal() {
+        modal.hidden = true;
+        document.body.classList.remove("drawer-open");
+      }
+
+      modalClose.addEventListener("click", closeModal);
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal) closeModal();
+      });
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const enteredCode = codeInput.value.trim().toUpperCase();
+        const matchedOrder = store.findEligibleOrderByLotteryCode(enteredCode);
+
+        if (!matchedOrder) {
+          openModal(
+            '<h2 style="font-family:\'Cooper Black\',Georgia,serif; color:var(--danger); margin-bottom:0.65rem;">Kode Tidak Valid</h2>' +
+            '<p style="color:var(--text-muted); margin-bottom:1.25rem;">Kode loteri <strong>' + store.escapeHtml(enteredCode) + '</strong> tidak ditemukan pada transaksi berstatus <strong>PAID</strong> dengan total minimal <strong>' + store.formatRupiah(store.MIN_GIVEAWAY_TOTAL) + '</strong>.</p>' +
+            '<button type="button" class="btn btn-primary" id="gw-ok-close">Tutup</button>'
+          );
+          return;
+        }
+
+        const drawnCode = store.drawGiveawayCode();
+
+        if (enteredCode === drawnCode) {
+          openModal(
+            '<span class="hero-step-tag" style="margin-bottom:0.75rem;">Pemenang Giveaway</span>' +
+            '<h2 id="gw-modal-title" style="font-family:\'Cooper Black\',Georgia,serif; font-size:1.6rem; color:var(--accent-teal); margin-bottom:0.6rem;">CONGRATULATION!</h2>' +
+            '<img src="audio retro/Vintage_portable_cassette_player…_dd486fd7.jpg" alt="Sony Walkman TPS-L2" style="width:160px; height:160px; object-fit:cover; border-radius:14px; border:2.5px solid var(--text-dark); margin:0.5rem auto 0.85rem; display:block;">' +
+            '<p style="font-size:0.94rem; color:var(--text-dark); margin-bottom:0.5rem;">Kode Anda <strong>' + store.escapeHtml(enteredCode) + '</strong> cocok dengan kode undian <strong>' + store.escapeHtml(drawnCode) + '</strong>!</p>' +
+            '<p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1.25rem;">Anda memenangkan <strong>Sony Walkman TPS-L2</strong> seharga <strong>Rp 0 (Gratis)</strong>. Ongkos kirim tetap berlaku jika memilih pengiriman ke rumah.</p>' +
+            '<div style="display:flex; gap:0.65rem; justify-content:center; flex-wrap:wrap;">' +
+            '  <button type="button" class="btn btn-primary" id="gw-add-prize">+ Tambah ke Keranjang (Rp 0)</button>' +
+            '  <a href="cart.html" class="btn btn-outline">Lihat Keranjang</a>' +
+            '</div>'
+          );
+        } else {
+          openModal(
+            '<h2 id="gw-modal-title" style="font-family:\'Cooper Black\',Georgia,serif; font-size:1.45rem; color:var(--accent-rust); margin-bottom:0.65rem;">Mohon Maaf, Belum Beruntung</h2>' +
+            '<p style="font-size:0.92rem; color:var(--text-dark); margin-bottom:0.6rem;">Kode Anda: <strong>' + store.escapeHtml(enteredCode) + '</strong><br>Kode Simulasi Undian: <strong>' + store.escapeHtml(drawnCode) + '</strong></p>' +
+            '<p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:1.25rem;">Kami mohon maaf kode Anda belum sesuai pada undian kali ini dan belum memenangkan Sony Walkman TPS-L2.</p>' +
+            '<button type="button" class="btn btn-outline" id="gw-ok-close">Tutup</button>'
+          );
+        }
+      });
+
+      modalContent.addEventListener("click", function (e) {
+        if (e.target.id === "gw-ok-close") {
+          closeModal();
+          return;
+        }
+        if (e.target.id === "gw-add-prize") {
+          const res = store.addGiveawayWalkmanToCart();
+          if (res.ok) {
+            store.showToast("Hadiah Sony Walkman TPS-L2 (Rp 0) ditambahkan ke keranjang!");
+            e.target.textContent = "✓ Sudah di Keranjang";
+            e.target.disabled = true;
+          } else {
+            store.showToast("Hadiah Sony Walkman sudah ada di keranjang.");
+          }
+        }
+      });
+
+      store.onRealtimeUpdate(renderEligibleOrders);
+      renderEligibleOrders();
+    })();
+  </script>
+</body>
+</html>

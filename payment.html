@@ -36,44 +36,7 @@
   <script>
     (function () {
       const store = window.NKStore;
-
-      function applyPlanetVinylBrand() {
-        const topbar = document.getElementById("site-topbar");
-        if (!topbar) return;
-
-        const brand = topbar.querySelector(".brand");
-        if (brand) {
-          brand.querySelectorAll("svg, img, .brand-mark, .brand-icon").forEach(function (el) {
-            el.remove();
-          });
-          const logoImg = document.createElement("img");
-          logoImg.src = "logo/Planet Vinyl.png";
-          logoImg.alt = "Logo Planet Vinyl";
-          logoImg.className = "brand-logo";
-          logoImg.width = 52;
-          logoImg.height = 52;
-          brand.insertBefore(logoImg, brand.firstChild);
-        }
-
-        const brandTitle = topbar.querySelector(".brand-title");
-        if (brandTitle) brandTitle.textContent = "PLANET VINYL";
-
-        const brandSub = topbar.querySelector(".brand-subtitle");
-        if (brandSub) {
-          brandSub.textContent = brandSub.textContent.replace(/nada klasik/gi, "Planet Vinyl");
-        }
-
-        const drawerTitle = topbar.querySelector(".drawer-title");
-        if (drawerTitle) drawerTitle.textContent = "PLANET VINYL";
-
-        const drawerFoot = topbar.querySelector(".drawer-foot");
-        if (drawerFoot) {
-          drawerFoot.innerHTML = drawerFoot.innerHTML.replace(/nada klasik/gi, "Planet Vinyl");
-        }
-      }
-
       store.renderTopbar("history");
-      applyPlanetVinylBrand();
 
       const root = document.getElementById("payment-root");
       const params = new URLSearchParams(window.location.search);
@@ -136,11 +99,11 @@
             '  <strong>&#10003; Pembayaran Berhasil (PAID)</strong><br>' +
             '  Ref Approval: <code>' + store.escapeHtml(order.approvalRef || "-") + '</code> &bull; Waktu Lunas: ' + store.escapeHtml(store.formatWaktu(order.paidAt)) +
             (prevStatus === "PENDING"
-              ? '<div style="margin-top:0.5rem;">Mengalihkan ke halaman struk dalam <strong id="redirect-sec">3</strong> detik...</div>'
+              ? '<div style="margin-top:0.5rem;">Mengalihkan ke halaman struk &amp; invoice dalam <strong id="redirect-sec">3</strong> detik...</div>'
               : '') +
             '</div>' +
             '<div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin-top:1.25rem;">' +
-            '  <a href="' + thankYouUrl + '" class="btn btn-primary">Lihat Struk Pesanan</a>' +
+            '  <a href="' + thankYouUrl + '" class="btn btn-primary">Lihat Struk / Invoice</a>' +
             '  <a href="history.html" class="btn btn-outline">Riwayat Transaksi</a>' +
             '</div>';
         } else if (order.status === "REJECTED") {
@@ -210,7 +173,6 @@
 
       store.onRealtimeUpdate(function () {
         renderPayment(false);
-        applyPlanetVinylBrand();
       });
 
       setInterval(function () {
